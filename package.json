@@ -1,0 +1,32 @@
+{
+  "name": "vr-boxing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Boxing fitness game for Meta Quest in the browser (WebXR, three.js)",
+  "homepage": "https://vr.mkeda.me",
+  "keywords": [
+    "webxr",
+    "vr",
+    "boxing",
+    "fitness",
+    "threejs",
+    "quest"
+  ],
+  "author": "Mykhailo Keda",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "serve": "python3 tools/serve.py 8765",
+    "build": "node tools/build.mjs",
+    "vendor": "cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js node_modules/three/LICENSE vendor/three/ && cp node_modules/iwer/build/iwer.module.js node_modules/iwer/LICENSE vendor/iwer/"
+  },
+  "devDependencies": {
+    "iwer": "^2.9.2",
+    "three": "^0.187.0",
+    "esbuild": "^0.25.12"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+# session recordings: your body-motion data
+recordings/
+# private key of the local HTTPS dev server (Quest testing)
+tools/certs/
+__pycache__/
+.DS_Store
+.claude/settings.local.json

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glove styles</title>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js" } }
+  </script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b1020; color: #dfe7ff; font: 14px system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; }
+    #bar { position: fixed; top: 10px; left: 0; right: 0; display: flex; gap: 8px; justify-content: center; }
+    button { background: #233055; color: #dfe7ff; border: 1px solid #3a4c80; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+    button.on { background: #3a63c9; }
+    .label { position: fixed; text-align: center; pointer-events: none; }
+    .label b { display: block; font-size: 16px; }
+    .label span { color: #9fb3d9; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <button id="v-turn" class="on">Turntable</button>
+    <button id="v-player">Player's view</button>
+    <button id="v-punch">Punch (glow + hit flash)</button>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { buildGlove, makeStudioEnv, GLOVE_STYLES, Gloves } from './src/app/gloves.js';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+    const env = makeStudioEnv(renderer);
+    const params = new URLSearchParams(location.search);
+    const focus = params.get('focus');            // ?focus=classic: one style, large
+    const fixedAngle = params.get('angle');       // ?angle=0.8: stop the turntable at this angle
+    const styles = focus ? [focus] : Object.keys(GLOVE_STYLES);
+    const views = [];
+    const v_labels = [];
+    const helper = { animate: Gloves.prototype.animate, _white: new THREE.Color(0xffffff) };
+
+    styles.forEach((name, i) => {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1020);
+      scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x1a1530, 1.6));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(1, 3, 2); scene.add(sun);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x111830 }));
+      floor.rotation.x = -Math.PI / 2; floor.position.y = -0.12; scene.add(floor);
+      const pair = {};
+      for (const h of ['left', 'right']) {
+        const m = buildGlove(name, h, env);
+        const holder = new THREE.Group(); holder.add(m.group); scene.add(holder);
+        pair[h] = { holder, s: { ...m, glowLevel: 0.1, flash: 0, hot: 0, baseColor: m.glow.uniforms.uColor.value.clone() } };
+      }
+      const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 20);
+      views.push({ scene, cam, pair, floor });
+      const lab = document.createElement('div');
+      lab.className = 'label'; v_labels.push(lab);
+      lab.innerHTML = `<b>${GLOVE_STYLES[name].label}</b><span>${GLOVE_STYLES[name].note}</span>`;
+      document.body.appendChild(lab);
+    });
+
+    let mode = params.get('view') === 'player' ? 'player' : 'turn', punchT = -9;
+    const setMode = (m) => { mode = m; document.getElementById('v-turn').classList.toggle('on', m === 'turn'); document.getElementById('v-player').classList.toggle('on', m === 'player'); };
+    document.getElementById('v-turn').onclick = () => setMode('turn');
+    document.getElementById('v-player').onclick = () => setMode('player');
+    document.getElementById('v-punch').onclick = () => { punchT = performance.now() / 1000; };
+    setMode(mode);
+    window.__gloves = { setMode, punch: () => { punchT = performance.now() / 1000; } };
+
+    const resize = () => renderer.setSize(innerWidth, innerHeight);
+    addEventListener('resize', resize); resize();
+    let last = performance.now() / 1000;
+    renderer.setAnimationLoop(() => {
+      const now = performance.now() / 1000, dt = Math.min(0.1, now - last); last = now;
+      const W = innerWidth, H = innerHeight;
+      const cols = focus ? 1 : W / H > 1.6 ? 4 : 2, rows = focus ? 1 : 4 / cols;
+      const w = Math.floor(W / cols), hh = Math.floor((H - 50) / rows);
+      renderer.setScissorTest(true);
+      const pt = now - punchT;          // punch animation: right cross, 0..0.5 s
+      views.forEach((v, i) => {
+        for (const h of ['left', 'right']) {
+          const { holder, s } = v.pair[h];
+          const side = h === 'left' ? -1 : 1;
+          if (mode === 'turn') {
+            const ang = fixedAngle != null ? Number(fixedAngle) : now * 0.6;
+            holder.position.set(side * 0.1, 0, side * 0.12);
+            holder.rotation.set(0, ang + (h === 'left' ? 0 : Math.PI), 0);
+          } else {
+            // guard position seen from the eyes; right hand throws a cross when "Punch" is pressed
+            const ext = h === 'right' && pt < 0.5 ? Math.sin(Math.min(1, pt / 0.5) * Math.PI) : 0;
+            holder.position.set(side * 0.13 - ext * 0.1 * side, -0.2 + ext * 0.05, -0.32 - ext * 0.33);
+            holder.rotation.set(0.35 - ext * 0.3, side * -0.25, side * 0.15);
+          }
+          const punching = h === 'right' && pt < 0.5;
+          if (h === 'right' && pt < dt * 1.5 + 0.18 && pt > 0.18) s.flash = 1;
+          helper.animate.call(helper, s, punching ? 1 : 0.1, punching && pt < 0.3 ? 0.8 : 0, dt);
+        }
+        v.floor.visible = mode === 'turn';
+        if (mode === 'turn') { v.cam.position.set(0, 0.2, 0.8); v.cam.lookAt(0, 0, 0); v.cam.fov = focus ? 30 : 34; }
+        else { v.cam.position.set(0, 0, 0); v.cam.lookAt(0, -0.12, -1); v.cam.fov = 70; }
+        v.cam.aspect = w / hh; v.cam.updateProjectionMatrix();
+        const cx = (i % cols) * w, cy = (rows - 1 - Math.floor(i / cols)) * hh;
+        renderer.setViewport(cx, cy, w, hh); renderer.setScissor(cx, cy, w, hh);
+        const lab = v_labels[i];
+        lab.style.left = cx + 'px'; lab.style.width = w + 'px'; lab.style.top = (H - cy - hh + 54) + 'px';
+        renderer.render(v.scene, v.cam);
+      });
+    });
+  </script>
+</body>
+</html>
