@@ -34,7 +34,7 @@ Then open http://localhost:8765: **Desktop demo** (a bot plays) or **Desktop pra
 npm run build
 ```
 
-builds `dist/`, the files to put on a web server.
+builds `dist/`, the files the web server serves. `dist/` is committed: rebuild before committing changes to the game.
 
 **On the Quest over Wi-Fi** (VR needs https): make a self-signed certificate once, then serve `dist/` and open `https://<your computer's IP>:8443` on the headset.
 
