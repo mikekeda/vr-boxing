@@ -4,6 +4,13 @@
   "private": true,
   "description": "Boxing fitness game for Meta Quest in the browser (WebXR, three.js)",
   "homepage": "https://vr.mkeda.me",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mikekeda/vr-boxing.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mikekeda/vr-boxing/issues"
+  },
   "keywords": [
     "webxr",
     "vr",
