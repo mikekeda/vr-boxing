@@ -20,7 +20,7 @@ const WORKOUT_KEYS = Object.keys(WORKOUTS);
 const LEVEL_KEYS = Object.keys(DIFFICULTY);
 const TIPS = [
   'Breathe out on every punch.',
-  'Turn your hips into the cross.',
+  'Cross: pivot your back foot, turn your hips.',
   'Hands back to your chin after each punch.',
   'Stay light on your feet, knees soft.',
   "Don't lock your elbows - snap and return.",

@@ -9,9 +9,15 @@
 // white-hot = POWER) and flashes on hits.
 //
 // Orientation: the controller's grip space (WebXR spec) has -Z along the closed fist towards the
-// thumb, +Y towards the forearm, and the back of the hand towards +X (right hand) / -X (left hand).
+// thumb, +Y roughly towards the forearm (see below), and the back of the hand towards +X (right hand) /
+// -X (left hand).
 // The glove model faces -Z (knuckles), top (back of hand) +Y, thumb on the inner side, wrist +Z, and
 // is rotated into grip space by GRIP_TO_GLOVE.
+// A controller handle sits diagonally in the fist, so the forearm is not exactly along +Y: in recorded
+// Quest 3 sessions a straight arm points ~16 deg from -Y towards the thumb (-Z), the same for both hands
+// (12-20 deg for any plausible shoulder position). GRIP_TILT turns the glove by 15 deg so the glove and
+// its sleeve line up with the real forearm. With hand tracking there is no handle, so the tilt is undone;
+// a hand-joint pose (fallback when there is no grip space) already uses the glove model's own axes.
 import * as THREE from 'three';
 
 export const HAND_COLORS = { left: 0x2470ff, right: 0xf2302a };
@@ -40,11 +46,13 @@ export const DEFAULT_GLOVE_STYLE = 'classic';
 
 // ---------------------------------------------------------------- orientation helpers
 
+const GRIP_TILT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(15));
 const GRIP_TO_GLOVE = {
-  right: quatFromBasis([0, 0, 1], [1, 0, 0], [0, 1, 0]),
-  left: quatFromBasis([0, 0, -1], [-1, 0, 0], [0, 1, 0]),
+  right: GRIP_TILT.clone().multiply(quatFromBasis([0, 0, 1], [1, 0, 0], [0, 1, 0])),
+  left: GRIP_TILT.clone().multiply(quatFromBasis([0, 0, -1], [-1, 0, 0], [0, 1, 0])),
 };
 const GLOVE_TO_GRIP = { right: GRIP_TO_GLOVE.right.clone().invert(), left: GRIP_TO_GLOVE.left.clone().invert() };
+const GRIP_UNTILT = GRIP_TILT.clone().invert();
 
 function quatFromBasis(x, y, z) {
   const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z));
@@ -413,6 +421,8 @@ export class Gloves {
       if (!f.tracked) continue;
       g.position.set(f.x, f.y, f.z);
       g.quaternion.set(f.q.x, f.q.y, f.q.z, f.q.w);
+      if (f.jointPose) g.quaternion.multiply(GLOVE_TO_GRIP[h]);   // joint axes = the glove model's axes
+      else if (f.isHand) g.quaternion.multiply(GRIP_UNTILT);     // an empty fist has no diagonal handle
       let target = 0.12, hot = 0;
       if (game) {
         const sp = game.trackers[h].peakSpeed();

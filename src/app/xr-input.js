@@ -11,7 +11,7 @@ export function makeWorldInput() {
   // raw = the pose exactly as the headset reported it (kept for session recordings, even when the
   // pose is only "estimated" and therefore not used by the game)
   const raw = () => ({ x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 });
-  const f = () => ({ x: 0, y: 0, z: 0, tracked: false, q: { x: 0, y: 0, z: 0, w: 1 }, isHand: false, hasPose: false, emulated: false, raw: raw() });
+  const f = () => ({ x: 0, y: 0, z: 0, tracked: false, q: { x: 0, y: 0, z: 0, w: 1 }, isHand: false, jointPose: false, hasPose: false, emulated: false, raw: raw() });
   return {
     head: { x: 0, y: 1.6, z: 0, tracked: false, yaw: 0, q: { x: 0, y: 0, z: 0, w: 1 }, hasPose: false, emulated: false, raw: raw() },
     left: f(), right: f(),
@@ -42,14 +42,15 @@ export function readXR(frame, refSpace, out, trustEmulated = false) {
   for (const src of frame.session.inputSources) {
     const h = src.handedness;
     if (h !== 'left' && h !== 'right') continue;
-    let pose = null;
+    let pose = null, joint = false;
     if (src.gripSpace) pose = frame.getPose(src.gripSpace, refSpace);
     if (!pose && src.hand && frame.getJointPose) {
       const j = src.hand.get('middle-finger-metacarpal');
-      if (j) pose = frame.getJointPose(j, refSpace);
+      if (j) { pose = frame.getJointPose(j, refSpace); joint = !!pose; }
     }
     const f = out[h];
     f.isHand = !!src.hand;
+    f.jointPose = joint;   // a joint's axes differ from grip space's (the gloves account for it)
     f.hasPose = !!pose;
     f.emulated = !!(pose && pose.emulatedPosition);
     if (pose) setRaw(f.raw, pose.transform.position, pose.transform.orientation);
